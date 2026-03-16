@@ -78,8 +78,14 @@ function acceptCookies() {
   const banner = document.getElementById('cookie-banner');
   if (banner) banner.classList.add('hidden');
 
-  // When GA is live, uncomment to enable tracking after consent:
-  // gtag('consent', 'update', { analytics_storage: 'granted' });
+  // Grant analytics consent
+  gtag('consent', 'update', {
+    analytics_storage: 'granted'
+  });
+
+  gtag('event', 'tagline_variant_shown', {
+    variant: window._abVariant
+  });
 }
 
 (function checkCookieConsent() {
