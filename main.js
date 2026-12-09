@@ -48,7 +48,7 @@
 // enter the viewport.
 (function initFadeUps() {
   const targets = document.querySelectorAll(
-    '.service-card, .achievement-item, .project-card, .section-header'
+    '.service-card, .project-card, .section-header, .contrast-inner, .work-carousel'
   );
 
   targets.forEach(el => el.classList.add('fade-up'));
@@ -106,3 +106,63 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     }
   });
 });
+
+
+// --- Outbound click tracking ---
+// Any link with data-track="name" sends a GA4 event.
+// Respects Consent Mode: without consent, GA sends cookieless pings only.
+document.querySelectorAll('a[data-track]').forEach(link => {
+  link.addEventListener('click', () => {
+    if (typeof gtag === 'function') {
+      gtag('event', 'outbound_click', {
+        link_id: link.dataset.track,
+        link_url: link.href
+      });
+    }
+  });
+});
+
+
+// --- Work carousel ---
+// Native horizontal scroll with snap points does the heavy lifting
+// (swipe on touch, trackpad on desktop). The arrows just scroll by
+// one "page" of visible cards, and the counter reflects what's in view.
+(function initWorkCarousel() {
+  const track = document.getElementById('work-track');
+  const prev = document.getElementById('work-prev');
+  const next = document.getElementById('work-next');
+  const count = document.getElementById('work-count');
+  if (!track) return;
+  const cards = Array.from(track.children);
+
+  function perView() {
+    const card = cards[0];
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    return Math.max(1, Math.round((track.clientWidth + gap) / (card.offsetWidth + gap)));
+  }
+  function step() {
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    return (cards[0].offsetWidth + gap) * perView();
+  }
+  function update() {
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    const first = Math.round(track.scrollLeft / (cards[0].offsetWidth + gap));
+    const last = Math.min(cards.length, first + perView());
+    count.textContent = (first + 1 === last ? last : (first + 1) + '–' + last) + ' of ' + cards.length;
+    prev.disabled = track.scrollLeft <= 2;
+    next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+  }
+  function go(dir) {
+    track.scrollBy({ left: dir * step(), behavior: 'smooth' });
+    if (typeof gtag === 'function') gtag('event', 'work_carousel', { direction: dir > 0 ? 'next' : 'prev' });
+  }
+  prev.addEventListener('click', () => go(-1));
+  next.addEventListener('click', () => go(1));
+  track.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); go(-1); }
+  });
+  track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
